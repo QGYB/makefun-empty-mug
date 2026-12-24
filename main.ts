@@ -3,26 +3,30 @@ import { join } from "node:path";
 
 const LIMIT = 160;
 
+const LINE =
+  "3 PM. My job description says holds coffee. Since 9:40 I've held one paperclip and a grudge. Refill me or update my title to Paperclip Dish.";
+
 // LF, VT, FF, CR, NEL, LINE SEPARATOR, PARAGRAPH SEPARATOR
 const LINE_BREAKS = new Set([0x0a, 0x0b, 0x0c, 0x0d, 0x85, 0x2028, 0x2029]);
 
-const line =
-  "The coffee grounds in me say a tall, dark stranger enters my life at 3:10. It's 3:09. Please go pour him.";
-
-function check(text: string): string {
-  const points = Array.from(text, (ch) => ch.codePointAt(0) ?? 0);
-  if (points.length === 0) {
-    throw new Error("entry line is empty");
+function validate(text: string): string {
+  if (text.length === 0) {
+    throw new Error("entry is empty");
   }
-  if (points.some((p) => LINE_BREAKS.has(p))) {
-    throw new Error("entry line contains a line break");
+  const codePoints = Array.from(text, (ch) => ch.codePointAt(0) ?? 0);
+  const breakAt = codePoints.findIndex((cp) => LINE_BREAKS.has(cp));
+  if (breakAt !== -1) {
+    const hex = codePoints[breakAt].toString(16).toUpperCase().padStart(4, "0");
+    throw new Error(`entry contains a line break (U+${hex}) at position ${breakAt}`);
   }
-  if (points.length > LIMIT) {
-    throw new Error(`entry line is ${points.length} code points, limit is ${LIMIT}`);
+  if (codePoints.length > LIMIT) {
+    throw new Error(`entry is ${codePoints.length} characters; the limit is ${LIMIT}`);
   }
   return text;
 }
 
 const outputDir = process.env.MAKEFUN_OUTPUT_DIR || "/output";
+const entry = validate(LINE);
+
 mkdirSync(outputDir, { recursive: true });
-writeFileSync(join(outputDir, "entry.txt"), check(line), { encoding: "utf8" });
+writeFileSync(join(outputDir, "entry.txt"), entry, { encoding: "utf8" });
